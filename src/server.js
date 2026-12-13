@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import auth from './routes/auth.js';
 import records from './routes/records.js';
 const app=express();
+debugger;
 app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));
 app.use(express.json({limit:'1mb'})); app.use(morgan('dev'));
 app.get('/api/health',(_req,res)=>res.json({status:'ok',application:'ShopSphere E-commerce'}));
