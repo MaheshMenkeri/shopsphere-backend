@@ -8,7 +8,11 @@ import records from './routes/records.js';
 const app=express();
 debugger;
 app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));
-app.use(express.json({limit:'1mb'})); app.use(morgan('dev'));
+app.use(express.json({limit:'1mb'})); 
+app.use(morgan('dev'));
+app.get('/', (_req, res) => {
+  res.send('Hello ShopSphere E-commerce!')
+})
 app.get('/api/health',(_req,res)=>res.json({status:'ok',application:'ShopSphere E-commerce'}));
 app.use('/api/auth',auth); app.use('/api/products',records);
 app.use((err,_req,res,_next)=>{console.error(err);res.status(err.status||500).json({message:err.message||'Server error'});});
