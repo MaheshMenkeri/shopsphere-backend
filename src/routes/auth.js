@@ -1,65 +1,29 @@
-import {Router} from 'express';
+import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import {requireAuth} from '../middleware/auth.js';
-const r = Router();
-const token = u => jwt.sign({
-    id: u._id,
-    name: u.name,
-    email: u.email,
-    role: u.role
-}, process.env.JWT_SECRET, {expiresIn: '1d'});
-r.post('/register', async (req, res, next) => {
-    try {
-        const {name, email, password} = req.body;
-        if (!name || !email || !password || password.length < 8) 
-            return res
-                .status(400)
-                .json({message: 'Name, email and password (8+ chars) required'});
-        if (await User.findOne({email})) 
-            return res
-                .status(409)
-                .json({message: 'Email already registered'});
-        const u = await User.create({
-            name,
-            email,
-            passwordHash: await bcrypt.hash(password, 12)
-        });
-        res
-            .status(201)
-            .json({
-                token: token(u),
-                user: {
-                    id: u._id,
-                    name,
-                    email,
-                    role: u.role
-                }
-            });
-    } catch (e) {
-        next(e);
-    }
+import { requireAuth } from '../middleware/auth.js';
+const router = Router();
+const publicUser = u => ({ id: u._id, name: u.name, email: u.email, role: u.role });
+const issueToken = u => jwt.sign({ id: u._id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '1d' });
+
+router.post('/register', async (req, res, next) => {
+  try {
+    const { name, email, password } = req.body;
+    if (!name?.trim() || !email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length < 8)
+      return res.status(400).json({ message: 'Enter a valid name, email and password (minimum 8 characters)' });
+    const user = await User.create({ name, email, passwordHash: await bcrypt.hash(password, 12) });
+    res.status(201).json({ token: issueToken(user), user: publicUser(user) });
+  } catch (e) { next(e); }
 });
-r.post('/login', async (req, res, next) => {
-    try {
-        const u = await User.findOne({email: req.body.email});
-        if (!u || !await bcrypt.compare(req.body.password || '', u.passwordHash)) 
-            return res
-                .status(401)
-                .json({message: 'Invalid credentials'});
-        res.json({
-            token: token(u),
-            user: {
-                id: u._id,
-                name: u.name,
-                email: u.email,
-                role: u.role
-            }
-        });
-    } catch (e) {
-        next(e);
-    }
+router.post('/login', async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').toLowerCase().trim();
+    const user = await User.findOne({ email }).select('+passwordHash');
+    if (!user || !await bcrypt.compare(req.body.password || '', user.passwordHash))
+      return res.status(401).json({ message: 'Invalid email or password' });
+    res.json({ token: issueToken(user), user: publicUser(user) });
+  } catch (e) { next(e); }
 });
-r.get('/me', requireAuth, (req, res) => res.json({user: req.user}));
-export default r;
+router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
+export default router;
